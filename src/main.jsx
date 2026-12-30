@@ -1,14 +1,63 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './style.css';
-import tradeIcon from '../assets/trade-transparent.png';
-import combatIcon from '../assets/combat-transparent.png';
-import authorityIcon from '../assets/authority-transparent.png';
+import '@fontsource/barlow-condensed/500.css';
+import '@fontsource/barlow-condensed/600.css';
+import '@fontsource/barlow-condensed/700.css';
+import '@fontsource/barlow-condensed/800.css';
+import '@fontsource/dm-mono/400.css';
+import '@fontsource/dm-mono/500.css';
+import tradeIcon from '../assets/trade-256.png';
+import combatIcon from '../assets/combat-256.png';
+import authorityIcon from '../assets/authority-256.png';
 import spaceBackground from '../assets/blue-cosmic-dust-debris-rising-dark-rocky-surface-scattered-with-stars-moody-space-scene-with-wide-copy-space-great-scifi-posters-tech-visuals-title-cards_2101-1645.avif';
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {});
+  });
+}
 
 const makeInitial = () => {
   return { player: 50, opponent: 50, trade: 0, combat: 0, turns: 0, first: 0, rotationSteps: 0, animateRotation: true };
 };
+
+function HoldButton({ onStep, className, children, ...props }) {
+  const timer = useRef(null);
+  const pointer = useRef(null);
+  const repeated = useRef(false);
+  const stop = () => {
+    window.clearTimeout(timer.current);
+    pointer.current = null;
+  };
+  useEffect(() => stop, []);
+  const release = (event) => {
+    if (event.pointerId === pointer.current) stop();
+  };
+  return <button {...props} className={className}
+    onPointerDown={(event) => {
+      if (event.button !== 0 || pointer.current !== null) return;
+      event.preventDefault();
+      pointer.current = event.pointerId;
+      repeated.current = false;
+      try { event.currentTarget.setPointerCapture(event.pointerId); } catch {}
+      const repeat = () => {
+        repeated.current = true;
+        onStep(10);
+        timer.current = window.setTimeout(repeat, 400);
+      };
+      timer.current = window.setTimeout(repeat, 400);
+    }}
+    onPointerUp={(event) => {
+      if (event.pointerId !== pointer.current) return;
+      stop();
+      if (!repeated.current) onStep(1);
+    }}
+    onPointerCancel={release}
+    onLostPointerCapture={release}
+    onClick={(event) => { if (event.detail === 0) onStep(1); }}
+  >{children}</button>;
+}
 
 function App() {
   const [game, setGame] = useState(makeInitial);
@@ -17,14 +66,12 @@ function App() {
   const [recentLife, setRecentLife] = useState({ player: 0, opponent: 0 });
   const deltaTimers = useRef({});
   const [confirmReset, setConfirmReset] = useState(false);
+  const dialogRef = useRef(null);
   const [highlightSeat, setHighlightSeat] = useState(null);
   const [choosingFirst, setChoosingFirst] = useState(false);
   const spinTimer = useRef(null);
   const holdTimer = useRef(null);
   const held = useRef(false);
-  const lifeHold = useRef(null);
-  const lifeRepeat = useRef(null);
-  const pointerLife = useRef(false);
   const adjust = (key, amount) => {
     setGame((g) => ({ ...g, [key]: Math.max(0, g[key] + amount) }));
     if (key === 'player' || key === 'opponent') {
@@ -50,6 +97,13 @@ function App() {
       setGame({ ...makeInitial(), first: game.first, rotationSteps: 0, animateRotation: false });
       setRecentLife({ player: 0, opponent: 0 });
     }
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setHighlightSeat(winner);
+      setGame((g) => ({ ...g, first: 0, turns: winner, rotationSteps: winner, animateRotation: true }));
+      setChoosingFirst(false);
+      spinTimer.current = window.setTimeout(() => setHighlightSeat(null), 900);
+      return;
+    }
     const tick = () => {
       if (step >= 10) {
         setHighlightSeat(winner);
@@ -73,13 +127,19 @@ function App() {
     chooseFirstPlayer();
     return () => window.clearTimeout(spinTimer.current);
   }, []);
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (confirmReset && !dialog.open) dialog.showModal();
+    else if (!confirmReset && dialog.open) dialog.close();
+  }, [confirmReset]);
   const reset = () => chooseFirstPlayer(true);
   const startHold = () => {
     held.current = false;
     holdTimer.current = window.setTimeout(() => {
       held.current = true;
       setConfirmReset(true);
-    }, 650);
+    }, 550);
   };
   const cancelHold = () => window.clearTimeout(holdTimer.current);
   const tapPass = () => {
@@ -87,37 +147,15 @@ function App() {
     if (held.current) { held.current = false; return; }
     pass();
   };
-  const startLifeChange = (key, delta) => (event) => {
-    event.preventDefault();
-    pointerLife.current = true;
-    lifeHold.current = window.setTimeout(() => {
-      adjust(key, delta * 10);
-      lifeRepeat.current = window.setInterval(() => adjust(key, delta * 10), 400);
-      lifeHold.current = null;
-    }, 400);
-  };
-  const stopLifeChange = (key, delta) => (event) => {
-    event.preventDefault();
-    window.clearTimeout(lifeHold.current);
-    window.clearInterval(lifeRepeat.current);
-    if (lifeHold.current) adjust(key, delta);
-    lifeHold.current = null;
-    lifeRepeat.current = null;
-    window.setTimeout(() => { pointerLife.current = false; }, 0);
-  };
-  const keyboardLifeChange = (key, delta) => (event) => {
-    if (event.detail === 0 && !pointerLife.current) adjust(key, delta);
-  };
-
   const authority = (key, label, seat, opposite = false) => (
     <section className={`authority ${opposite ? 'opponent' : ''} ${highlightSeat === seat ? 'starting' : ''}`} aria-label={`${label} authority`}>
-      <button className="authority-change minus-hit" onPointerDown={startLifeChange(key, -1)} onPointerUp={stopLifeChange(key, -1)} onPointerCancel={(event) => { window.clearTimeout(lifeHold.current); window.clearInterval(lifeRepeat.current); lifeHold.current = null; lifeRepeat.current = null; pointerLife.current = false; }} onLostPointerCapture={(event) => { window.clearTimeout(lifeHold.current); window.clearInterval(lifeRepeat.current); lifeHold.current = null; lifeRepeat.current = null; pointerLife.current = false; }} onClick={keyboardLifeChange(key, -1)} aria-label={`Decrease ${label} authority`}>−</button>
+      <HoldButton className="authority-change minus-hit" onStep={(amount) => adjust(key, -amount)} aria-label={`Decrease ${label} authority`}>−</HoldButton>
       <div className="authority-total">
         <img src={authorityIcon} alt="" />
-        <span>{game[key]}</span>
+        <span aria-live="polite" aria-atomic="true">{game[key]}</span>
         {recentLife[key] !== 0 && <b className={`life-delta ${recentLife[key] < 0 ? 'loss' : 'gain'}`}>{recentLife[key] > 0 ? '+' : ''}{recentLife[key]}</b>}
       </div>
-      <button className="authority-change plus-hit" onPointerDown={startLifeChange(key, 1)} onPointerUp={stopLifeChange(key, 1)} onPointerCancel={(event) => { window.clearTimeout(lifeHold.current); window.clearInterval(lifeRepeat.current); lifeHold.current = null; lifeRepeat.current = null; pointerLife.current = false; }} onLostPointerCapture={(event) => { window.clearTimeout(lifeHold.current); window.clearInterval(lifeRepeat.current); lifeHold.current = null; lifeRepeat.current = null; pointerLife.current = false; }} onClick={keyboardLifeChange(key, 1)} aria-label={`Increase ${label} authority`}>+</button>
+      <HoldButton className="authority-change plus-hit" onStep={(amount) => adjust(key, amount)} aria-label={`Increase ${label} authority`}>+</HoldButton>
     </section>
   );
 
@@ -126,7 +164,7 @@ function App() {
       <button className="resource-hit minus-hit" onClick={() => adjust(key, -1)} aria-label={`Spend one ${label}`}>−</button>
       <div className="resource-readout">
         <img src={image} alt="" />
-        <strong>{game[key]}</strong>
+        <strong aria-live="polite" aria-atomic="true">{game[key]}</strong>
       </div>
       <button className="resource-hit plus-hit" onClick={() => adjust(key, 1)} aria-label={`Add one ${label}`}>+</button>
     </div>
@@ -136,16 +174,15 @@ function App() {
     {authority('opponent', 'Opponent', 1, true)}
     <section className="pool" style={{ '--turn-rotation': `${game.rotationSteps * 180}deg`, '--turn-transition': game.animateRotation ? 'transform .35s ease' : 'none' }} aria-label="Turn pools">
       {resource('trade', 'TRADE', tradeIcon, 'trade')}
-      <button className="pass" disabled={choosingFirst} onPointerDown={startHold} onPointerUp={cancelHold} onPointerLeave={cancelHold} onPointerCancel={cancelHold} onContextMenu={(event) => event.preventDefault()} onClick={tapPass} aria-label="Pass turn; hold to reset game"><span>↻</span><small>PASS</small></button>
+      <button className="pass" disabled={choosingFirst} onPointerDown={(event) => { event.preventDefault(); try { event.currentTarget.setPointerCapture(event.pointerId); } catch {} startHold(); }} onPointerUp={cancelHold} onPointerCancel={cancelHold} onLostPointerCapture={cancelHold} onContextMenu={(event) => event.preventDefault()} onClick={tapPass} aria-label="Pass turn; hold to reset game"><span>↻</span><small>PASS</small></button>
       {resource('combat', 'COMBAT', combatIcon, 'combat')}
     </section>
     {authority('player', 'Your', 0, false)}
-    {confirmReset && <div className="dialog-backdrop" role="presentation" onClick={() => setConfirmReset(false)}>
-      <section className="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="reset-title" onClick={(event) => event.stopPropagation()}>
+    <dialog ref={dialogRef} className="confirm-dialog" aria-labelledby="reset-title" onCancel={() => setConfirmReset(false)}>
         <h2 id="reset-title">Reset game?</h2>
+        <p>Reset Authority and pools, then randomly choose who starts?</p>
         <div className="dialog-actions"><button onClick={() => setConfirmReset(false)}>Cancel</button><button className="confirm" onClick={() => { reset(); setConfirmReset(false); }}>Reset</button></div>
-      </section>
-    </div>}
+    </dialog>
   </main>;
 }
 
