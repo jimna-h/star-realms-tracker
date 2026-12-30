@@ -1,8 +1,10 @@
 :root { font-family: 'Barlow Condensed', sans-serif; color: #e7edf3; background: #07111d; font-synthesis: none; }
 * { box-sizing: border-box; }
+*, *::before, *::after { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+::selection { background: transparent; color: inherit; }
 body { margin: 0; min-width: 320px; min-height: 100vh; background: linear-gradient(145deg, rgba(8,23,38,.91), rgba(4,10,18,.96)), #07111d; }
 .table { background: linear-gradient(145deg, rgba(8,23,38,.84), rgba(4,10,18,.92)), var(--space-background) center/cover fixed; }
-button { color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; }
+button { color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .table { width: min(100vw, 620px); min-height: 100svh; margin: auto; padding: max(12px, env(safe-area-inset-top)) 16px max(10px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
 .authority { flex: 1 1 0; min-height: 120px; position: relative; z-index: 1; display: block; border: 1px solid #2d4357; border-radius: 24px; overflow: hidden; background: linear-gradient(135deg, rgba(19,38,55,.96), rgba(8,19,31,.94)); box-shadow: inset 0 1px rgba(255,255,255,.06), 0 8px 24px #0004; }
 .authority.opponent { transform: rotate(180deg); }
@@ -32,13 +34,14 @@ button { color: inherit; font: inherit; cursor: pointer; touch-action: manipulat
 .resource-readout img, .resource-readout strong { grid-area: 1 / 1; }
 .resource-readout img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 3px #0008); }
 .resource-readout strong { position: relative; left: -1px; z-index: 1; margin: 0; justify-self: center; align-self: center; text-align: center; font: 700 clamp(26px, 6.4vw, 36px)/1 'Barlow Condensed', sans-serif; font-variant-numeric: tabular-nums; letter-spacing: 0; color: #000; text-shadow: none; }
-.pass { position: relative; align-self: center; justify-self: center; width: 58px; height: 58px; aspect-ratio: 1; display: grid; place-content: center; gap: 0; overflow: hidden; border: 1px solid #293f52; border-radius: 50%; background: #102234; color: #b4c4d0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.pass:active::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: #ffffff18; pointer-events: none; }
+.pass { position: relative; align-self: center; justify-self: center; width: 58px; height: 58px; aspect-ratio: 1; display: grid; place-content: center; gap: 0; overflow: hidden; border: 1px solid #293f52; border-radius: 50%; clip-path: circle(50% at 50% 50%); appearance: none; background: #102234; color: #b4c4d0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: none; }
+.pass:active::after { content: ''; position: absolute; inset: 0; border-radius: 50%; clip-path: circle(50% at 50% 50%); background: #ffffff18; pointer-events: none; }
 .pass span { font-size: 23px; line-height: .9; }.pass small { font: 8px 'DM Mono', monospace; letter-spacing: .1em; }
 .pass:disabled { opacity: .65; cursor: default; }
 .confirm-dialog { width: min(calc(100% - 40px), 340px); padding: 22px; border: 1px solid #3a5368; border-radius: 18px; background: #102131; color: #e7edf3; box-shadow: 0 20px 60px #0009; }
 .confirm-dialog::backdrop { background: #0009; }
 .confirm-dialog h2 { margin: 0 0 8px; font-size: 26px; }
+.confirm-dialog h2:focus { outline: none; }
 .confirm-dialog p { margin: 0; color: #a8bbca; font-size: 17px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
 .dialog-actions button { padding: 9px 16px; border: 1px solid #385167; border-radius: 9px; background: #172b3d; }

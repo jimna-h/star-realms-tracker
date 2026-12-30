@@ -130,7 +130,10 @@ function App() {
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-    if (confirmReset && !dialog.open) dialog.showModal();
+    if (confirmReset && !dialog.open) {
+      dialog.showModal();
+      dialog.querySelector('#reset-title')?.focus({ preventScroll: true });
+    }
     else if (!confirmReset && dialog.open) dialog.close();
   }, [confirmReset]);
   const reset = () => chooseFirstPlayer(true);
@@ -142,6 +145,14 @@ function App() {
     }, 550);
   };
   const cancelHold = () => window.clearTimeout(holdTimer.current);
+  const releasePass = () => {
+    cancelHold();
+    window.setTimeout(() => { held.current = false; }, 0);
+  };
+  const cancelPassHold = () => {
+    cancelHold();
+    held.current = false;
+  };
   const tapPass = () => {
     cancelHold();
     if (held.current) { held.current = false; return; }
@@ -174,13 +185,12 @@ function App() {
     {authority('opponent', 'Opponent', 1, true)}
     <section className="pool" style={{ '--turn-rotation': `${game.rotationSteps * 180}deg`, '--turn-transition': game.animateRotation ? 'transform .35s ease' : 'none' }} aria-label="Turn pools">
       {resource('trade', 'TRADE', tradeIcon, 'trade')}
-      <button className="pass" disabled={choosingFirst} onPointerDown={(event) => { event.preventDefault(); try { event.currentTarget.setPointerCapture(event.pointerId); } catch {} startHold(); }} onPointerUp={cancelHold} onPointerCancel={cancelHold} onLostPointerCapture={cancelHold} onContextMenu={(event) => event.preventDefault()} onClick={tapPass} aria-label="Pass turn; hold to reset game"><span>↻</span><small>PASS</small></button>
+      <button className="pass" disabled={choosingFirst} onPointerDown={(event) => { event.preventDefault(); try { event.currentTarget.setPointerCapture(event.pointerId); } catch {} startHold(); }} onPointerUp={releasePass} onPointerCancel={cancelPassHold} onLostPointerCapture={releasePass} onContextMenu={(event) => event.preventDefault()} onClick={tapPass} aria-label="Pass turn; hold to reset game"><span>↻</span><small>PASS</small></button>
       {resource('combat', 'COMBAT', combatIcon, 'combat')}
     </section>
     {authority('player', 'Your', 0, false)}
-    <dialog ref={dialogRef} className="confirm-dialog" aria-labelledby="reset-title" onCancel={() => setConfirmReset(false)}>
-        <h2 id="reset-title">Reset game?</h2>
-        <p>Reset Authority and pools, then randomly choose who starts?</p>
+    <dialog ref={dialogRef} className="confirm-dialog" aria-labelledby="reset-title" onCancel={() => setConfirmReset(false)} onClickCapture={(event) => { if (held.current) { event.preventDefault(); event.stopPropagation(); held.current = false; } }}>
+        <h2 id="reset-title" tabIndex="-1" autoFocus onContextMenu={(event) => event.preventDefault()} onSelectStart={(event) => event.preventDefault()}>Reset game?</h2>
         <div className="dialog-actions"><button onClick={() => setConfirmReset(false)}>Cancel</button><button className="confirm" onClick={() => { reset(); setConfirmReset(false); }}>Reset</button></div>
     </dialog>
   </main>;
